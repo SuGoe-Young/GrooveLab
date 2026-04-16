@@ -1,0 +1,49 @@
+{
+  "common": {
+    "appName": "Groove Trainer",
+    "start": "Start",
+    "stop": "Stop",
+    "reset": "Reset",
+    "settings": "Settings",
+    "language": "Language"
+  },
+  "home": {
+    "title": "Groove Trainer",
+    "subtitle": "Train your timing. Master your groove.",
+    "startPractice": "Start Practice",
+    "tunerMode": "Tuner Mode"
+  },
+  "mic": {
+    "requesting": "Requesting microphone access...",
+    "denied": "Microphone access denied. Please allow microphone access in your browser settings.",
+    "error": "Could not access microphone",
+    "allow": "Allow Microphone",
+    "selectDevice": "Select Input Device"
+  },
+  "tuner": {
+    "noSignal": "No signal",
+    "cents": "cents"
+  },
+  "metronome": {
+    "bpm": "BPM",
+    "timeSignature": "Time Signature"
+  },
+  "practice": {
+    "title": "Practice",
+    "exercise": "Exercise",
+    "timing": "Timing",
+    "perfect": "Perfect",
+    "good": "Good",
+    "early": "Early",
+    "late": "Late",
+    "missed": "Missed",
+    "wrongNote": "Wrong Note",
+    "countIn": "Count In",
+    "ready": "Ready? Press Start to begin.",
+    "ms": "ms"
+  },
+  "exercises": {
+    "quarterNoteE": "Quarter Notes - Open E",
+    "eighthNoteGroove": "Eighth Note Groove"
+  }
+}
