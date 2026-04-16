@@ -1,0 +1,49 @@
+{
+  "common": {
+    "appName": "Groove Trainer",
+    "start": "開始",
+    "stop": "停止",
+    "reset": "重置",
+    "settings": "設定",
+    "language": "語言"
+  },
+  "home": {
+    "title": "Groove Trainer",
+    "subtitle": "訓練你的節拍感，掌握你的律動。",
+    "startPractice": "開始練習",
+    "tunerMode": "調音器模式"
+  },
+  "mic": {
+    "requesting": "正在請求麥克風權限...",
+    "denied": "麥克風權限被拒絕。請在瀏覽器設定中允許麥克風存取。",
+    "error": "無法存取麥克風",
+    "allow": "允許麥克風",
+    "selectDevice": "選擇輸入裝置"
+  },
+  "tuner": {
+    "noSignal": "無訊號",
+    "cents": "音分"
+  },
+  "metronome": {
+    "bpm": "BPM",
+    "timeSignature": "拍號"
+  },
+  "practice": {
+    "title": "練習",
+    "exercise": "練習曲",
+    "timing": "節拍",
+    "perfect": "完美",
+    "good": "不錯",
+    "early": "搶拍",
+    "late": "拖拍",
+    "missed": "漏拍",
+    "wrongNote": "錯音",
+    "countIn": "預備拍",
+    "ready": "準備好了嗎？按下開始。",
+    "ms": "毫秒"
+  },
+  "exercises": {
+    "quarterNoteE": "四分音符 - 空弦 E",
+    "eighthNoteGroove": "八分音符律動"
+  }
+}
