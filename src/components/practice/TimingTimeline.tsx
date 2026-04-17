@@ -6,6 +6,7 @@ import type { TimingResult, TimingRating } from '@/lib/music/types';
 interface Props {
   results: TimingResult[];
   totalBeats: number;
+  playbackProgress?: number | null; // 0 to 1, continuous position on timeline
 }
 
 const RATING_COLORS: Record<TimingRating, string> = {
@@ -26,7 +27,7 @@ const RATING_LABELS: Record<TimingRating, string> = {
   wrong_note: 'practice.wrongNote',
 };
 
-export default function TimingTimeline({ results, totalBeats }: Props) {
+export default function TimingTimeline({ results, totalBeats, playbackProgress }: Props) {
   const t = useTranslations();
 
   if (totalBeats === 0) return null;
@@ -43,6 +44,14 @@ export default function TimingTimeline({ results, totalBeats }: Props) {
             style={{ left: `${(i / totalBeats) * 100}%` }}
           />
         ))}
+
+        {/* Playback position indicator — smooth continuous glow */}
+        {playbackProgress != null && (
+          <div
+            className="absolute top-0 h-full w-1 rounded-full bg-white shadow-[0_0_10px_4px_rgba(255,255,255,0.5)]"
+            style={{ left: `${Math.min(playbackProgress * 100, 100)}%` }}
+          />
+        )}
 
         {/* Result dots */}
         {results.map((r) => {

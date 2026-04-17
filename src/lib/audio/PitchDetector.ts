@@ -9,7 +9,7 @@ export interface PitchResult {
   clarity: number;
 }
 
-const MIN_CLARITY = 0.85;
+const MIN_CLARITY = 0.7; // Bass 的泛音結構複雜，0.85 太嚴格
 const MIN_FREQUENCY = 30; // Below bass low B (30.87 Hz)
 const MAX_FREQUENCY = 500; // Above bass high range
 
@@ -28,7 +28,7 @@ export function createPitchDetector(analyser: AnalyserNode): () => PitchResult |
       const abs = Math.abs(buffer[i]);
       if (abs > maxAmplitude) maxAmplitude = abs;
     }
-    if (maxAmplitude < 0.01) return null; // Too quiet
+    if (maxAmplitude < 0.003) return null; // Low threshold for bass via mic
 
     const [frequency, clarity] = detector.findPitch(buffer, sampleRate);
 

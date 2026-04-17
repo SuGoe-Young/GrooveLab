@@ -18,7 +18,10 @@
     "denied": "Microphone access denied. Please allow microphone access in your browser settings.",
     "error": "Could not access microphone",
     "allow": "Allow Microphone",
-    "selectDevice": "Select Input Device"
+    "selectDevice": "Select Input Device",
+    "monitor": "Monitor",
+    "monitorOn": "Monitor ON",
+    "monitorOff": "Monitor OFF"
   },
   "tuner": {
     "noSignal": "No signal",
