@@ -18,7 +18,10 @@
     "denied": "麥克風權限被拒絕。請在瀏覽器設定中允許麥克風存取。",
     "error": "無法存取麥克風",
     "allow": "允許麥克風",
-    "selectDevice": "選擇輸入裝置"
+    "selectDevice": "選擇輸入裝置",
+    "monitor": "監聽",
+    "monitorOn": "監聽 ON",
+    "monitorOff": "監聽 OFF"
   },
   "tuner": {
     "noSignal": "無訊號",

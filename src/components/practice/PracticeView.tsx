@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import * as Tone from 'tone';
 import type { MicCaptureResult } from '@/lib/audio/MicCapture';
@@ -18,7 +18,6 @@ import { useSessionStore } from '@/stores/sessionStore';
 import { useAnalysisStore } from '@/stores/analysisStore';
 import { useAudioStore } from '@/stores/audioStore';
 import { exercises } from '@/lib/music/BuiltInExercises';
-import { durationToBeats } from '@/lib/music/types';
 import MetronomeControl from '@/components/audio/MetronomeControl';
 import PitchDisplay from '@/components/audio/PitchDisplay';
 import TimingTimeline from './TimingTimeline';
@@ -34,6 +33,8 @@ export default function PracticeView({ capture }: Props) {
   const { sheet, tempo, phase, setSheet, setTempo, setPhase, setStartTime } = useSessionStore();
   const { results, addResult, addResults, reset: resetAnalysis } = useAnalysisStore();
   const currentPitch = useAudioStore((s) => s.currentPitch);
+  const [monitoring, setMonitoring] = useState(false);
+  const [playbackProgress, setPlaybackProgress] = useState<number | null>(null);
 
   const beatGridRef = useRef<BeatEvent[]>([]);
   const matchedBeatsRef = useRef<Set<number>>(new Set());
@@ -57,23 +58,64 @@ export default function PracticeView({ capture }: Props) {
     ? sheet.measures.reduce((sum, m) => sum + m.beats.length, 0)
     : 0;
 
+  // Animate playback progress indicator (smooth continuous 0→1)
+  useEffect(() => {
+    if (phase !== 'playing') {
+      setPlaybackProgress(null);
+      return;
+    }
+
+    let rafId: number;
+    const tick = () => {
+      const grid = beatGridRef.current;
+      if (grid.length === 0) { rafId = requestAnimationFrame(tick); return; }
+
+      const now = Tone.getContext().currentTime;
+      const firstTime = grid[0].expectedTimeS;
+      const lastTime = grid[grid.length - 1].expectedTimeS;
+      // Add one beat duration after the last beat so the indicator reaches the end
+      const beatDuration = grid.length > 1 ? grid[1].expectedTimeS - grid[0].expectedTimeS : 60 / tempo;
+      const totalDuration = lastTime - firstTime + beatDuration;
+
+      const progress = (now - firstTime) / totalDuration;
+      setPlaybackProgress(Math.max(0, Math.min(1, progress)));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [phase, tempo]);
+
   // Check for missed beats periodically during playback
   useEffect(() => {
     if (phase !== 'playing') return;
 
     const interval = setInterval(() => {
       const ctx = Tone.getContext();
+      const now = ctx.currentTime;
+
+      // === DEBUG: 每次 tick 都印出當前狀態 ===
+      const grid = beatGridRef.current;
+      const matched = matchedBeatsRef.current;
+      const unmatchedBeats = grid.filter(b => !matched.has(b.beatIndex));
+      if (unmatchedBeats.length > 0) {
+        console.log(`[tick] now=${now.toFixed(3)} | matched=${matched.size}/${grid.length} | next unmatched: beat ${unmatchedBeats[0].beatIndex} expected@${unmatchedBeats[0].expectedTimeS.toFixed(3)} (${((now - unmatchedBeats[0].expectedTimeS) * 1000).toFixed(0)}ms ago)`);
+      }
+
       const missed = findMissedBeats(
-        beatGridRef.current,
-        matchedBeatsRef.current,
-        ctx.currentTime
+        grid,
+        matched,
+        now
       );
       if (missed.length > 0) {
+        missed.forEach(m => {
+          console.warn(`[MISSED] beat ${m.beatIndex} — expected@${m.expectedTimeMs.toFixed(0)}ms, now=${(now * 1000).toFixed(0)}ms, no onset within 250ms window`);
+        });
         addResults(missed);
       }
 
       // Check if exercise is complete
-      if (matchedBeatsRef.current.size >= totalBeats && totalBeats > 0) {
+      if (matched.size >= totalBeats && totalBeats > 0) {
+        console.log(`[done] all ${totalBeats} beats resolved`);
         handleStop();
       }
     }, 200);
@@ -82,18 +124,47 @@ export default function PracticeView({ capture }: Props) {
   }, [phase, totalBeats, addResults]);
 
   const handleOnset = useCallback(
-    (onsetTimeS: number) => {
-      // Get current pitch at onset time
-      const pitchResult = pitchDetectRef.current?.();
+    (onsetTimeS: number, amplitude: number) => {
+      const pitch = useAudioStore.getState().currentPitch;
 
       const onset: OnsetEvent = {
         timeS: onsetTimeS,
-        detectedNote: pitchResult?.note ?? null,
+        detectedNote: pitch?.note ?? null,
       };
 
-      const result = matchOnset(onset, beatGridRef.current, matchedBeatsRef.current);
+      // === DEBUG: 印出 onset 和最近的 beat 距離 ===
+      const grid = beatGridRef.current;
+      const matched = matchedBeatsRef.current;
+      let nearestBeat: BeatEvent | null = null;
+      let nearestDist = Infinity;
+      for (const b of grid) {
+        if (matched.has(b.beatIndex)) continue;
+        const dist = Math.abs(onsetTimeS - b.expectedTimeS);
+        if (dist < nearestDist) {
+          nearestDist = dist;
+          nearestBeat = b;
+        }
+      }
+
+      console.log(
+        `%c[ONSET] t=${onsetTimeS.toFixed(3)} amp=${amplitude.toFixed(4)}` +
+        (nearestBeat
+          ? ` | nearest unmatched: beat ${nearestBeat.beatIndex} expected@${nearestBeat.expectedTimeS.toFixed(3)} diff=${((onsetTimeS - nearestBeat.expectedTimeS) * 1000).toFixed(0)}ms`
+          : ' | no unmatched beats left'),
+        'color: cyan; font-weight: bold'
+      );
+
+      const result = matchOnset(onset, grid, matched);
       if (result) {
+        console.log(
+          `%c[MATCH] beat ${result.beatIndex} → ${result.rating} (${result.deviationMs}ms)`,
+          result.rating === 'perfect' ? 'color: lime' :
+          result.rating === 'good' ? 'color: yellow' :
+          'color: orange'
+        );
         addResult(result);
+      } else {
+        console.log('%c[NO MATCH] onset outside 250ms window of any beat', 'color: red');
       }
     },
     [addResult]
@@ -116,15 +187,24 @@ export default function PracticeView({ capture }: Props) {
       onBeat: (beatIndex, time) => {
         if (countInCount < countInBeats) {
           countInCount++;
+          console.log(`[count-in] ${countInCount}/${countInBeats} time=${time.toFixed(3)}`);
           if (countInCount === countInBeats) {
-            // Count-in done, start tracking
-            const startTime = time + (60 / tempo); // Next beat is beat 0
+            const startTime = time + (60 / tempo);
+            console.log(`[start] beat grid starts at time=${startTime.toFixed(3)}`);
             setStartTime(startTime);
-            beatGridRef.current = buildBeatGrid(sheet, startTime);
+            beatGridRef.current = buildBeatGrid(sheet, startTime, tempo);
+            // Log the beat grid
+            beatGridRef.current.forEach(b => {
+              console.log(`[beat ${b.beatIndex}] expected at t=${b.expectedTimeS.toFixed(3)} note=${b.expectedNote ? b.expectedNote.pitch + b.expectedNote.octave : 'rest'}`);
+            });
             setPhase('playing');
-
-            // Start onset detection
             startOnsetDetection(capture.source, handleOnset);
+          }
+        } else {
+          // Log each metronome beat during playback
+          const gridBeat = beatGridRef.current[beatIndex - countInBeats];
+          if (gridBeat) {
+            console.log(`[metro beat ${beatIndex - countInBeats}] time=${time.toFixed(3)} expected=${gridBeat.expectedTimeS.toFixed(3)} diff=${((time - gridBeat.expectedTimeS) * 1000).toFixed(0)}ms`);
           }
         }
       },
@@ -209,7 +289,7 @@ export default function PracticeView({ capture }: Props) {
       )}
 
       {/* Timeline */}
-      <TimingTimeline results={results} totalBeats={totalBeats} />
+      <TimingTimeline results={results} totalBeats={totalBeats} playbackProgress={playbackProgress} />
 
       {/* Finished state */}
       {phase === 'finished' && results.length > 0 && (

@@ -9,9 +9,9 @@ export interface TimingThresholds {
 }
 
 const DEFAULT_THRESHOLDS: TimingThresholds = {
-  perfect: 15,
-  good: 35,
-  window: 100,
+  perfect: 20,
+  good: 50,
+  window: 250,
 };
 
 export interface BeatEvent {
@@ -29,9 +29,9 @@ export interface OnsetEvent {
  * Build a list of expected beat events from a Sheet.
  * Returns absolute times relative to a start time, given a BPM.
  */
-export function buildBeatGrid(sheet: Sheet, startTimeS: number): BeatEvent[] {
+export function buildBeatGrid(sheet: Sheet, startTimeS: number, currentTempo: number): BeatEvent[] {
   const events: BeatEvent[] = [];
-  const beatDurationS = 60 / sheet.tempo; // seconds per quarter note
+  const beatDurationS = 60 / currentTempo; // seconds per quarter note
   let currentTimeS = startTimeS;
   let beatIndex = 0;
 
@@ -78,20 +78,15 @@ export function matchOnset(
   const deviationMs = (onset.timeS - bestMatch.expectedTimeS) * 1000;
   const absDeviation = Math.abs(deviationMs);
 
-  let pitchCorrect = false;
+  // 使用者要求：暫時不判斷 pitch，只要有收到 onset 聲音就直接依時間評分
+  let pitchCorrect = true;
   if (bestMatch.expectedNote === null) {
-    // Rest — any note is wrong
+    // 如果預期是休止符（Rest），任何聲音都被視為錯誤
     pitchCorrect = false;
-  } else if (onset.detectedNote === null) {
-    pitchCorrect = false;
-  } else {
-    // Allow same pitch class (octave errors are common with pitch detection)
-    pitchCorrect = samePitchClass(onset.detectedNote, bestMatch.expectedNote)
-      || sameNote(onset.detectedNote, bestMatch.expectedNote);
   }
 
   let rating: TimingRating;
-  if (!pitchCorrect && onset.detectedNote !== null) {
+  if (!pitchCorrect) {
     rating = 'wrong_note';
   } else if (absDeviation <= thresholds.perfect) {
     rating = 'perfect';
